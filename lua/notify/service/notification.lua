@@ -13,6 +13,7 @@
 ---@field on_open fun(win: number, record: notify.Record) | nil
 ---@field on_close fun(win: number, record: notify.Record) | nil
 ---@field render fun(buf: integer, notification: notify.Notification, highlights: table<string, string>)
+---@field duplicates? integer[] shared list of duplicate notifications by id
 local Notification = {}
 
 local level_maps = vim.tbl_extend("keep", {}, vim.log.levels)
@@ -33,11 +34,17 @@ function Notification:new(id, message, level, opts, config)
   if type(title) == "string" then
     title = { title, vim.fn.strftime(config.time_formats().notification, time) }
   end
-  vim.validate({
-    message = { message, "table" },
-    level = { level, "string" },
-    title = { title, "table" },
-  })
+  if vim.version.ge(vim.version(), { 0, 11, 0 }) then
+    vim.validate("message", message, "table")
+    vim.validate("level", level, "string")
+    vim.validate("title", title, "table")
+  else
+    vim.validate({
+      message = { message, "table" },
+      level = { level, "string" },
+      title = { title, "table" },
+    })
+  end
   local notif = {
     id = id,
     message = message,
@@ -52,6 +59,7 @@ function Notification:new(id, message, level, opts, config)
     animate = opts.animate ~= false,
     render = opts.render,
     hide_from_history = opts.hide_from_history,
+    duplicates = opts.duplicates,
   }
   self.__index = self
   setmetatable(notif, self)
